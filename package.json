@@ -1,0 +1,1 @@
+{"name":"abx-game-zone-live","version":"0.1.0","private":true,"description":"Synchronous educational game session and aggregate analytics","engines":{"node":">=20"},"scripts":{"start":"node server.js","test":"node --test test.js"}}
