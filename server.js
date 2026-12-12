@@ -1,13 +1,13 @@
 'use strict';
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
-const {Session,bank,byId}=require('./game');
+const {Session,bank,byId,summarize}=require('./game');
 const same=(a,b)=>{a=Buffer.from(String(a||''));b=Buffer.from(String(b||''));return a.length===b.length&&crypto.timingSafeEqual(a,b)};
 const token=()=>crypto.randomUUID();
 function createServer({adminKey=process.env.ADMIN_KEY,statsUrl=process.env.STATS_URL,statsKey=process.env.STATS_KEY,fetcher=fetch,maxPlayers=100}={}){
  if(!adminKey||adminKey.length<12)throw Error('Set ADMIN_KEY (12+ characters)');
  let records=[],saved=false,finalizing=false,ending=false,saveState='not-saved',lastError='',savedCount=0,completedGames=[];const adminTokens=new Set(),streams=new Set();
  const session=new Session({maxPlayers,onRecord:r=>records.push(r)});
- const view=(role,t)=>{const v=session.view(role,t);if(role==='admin')Object.assign(v,{records:records.length,savedCount,ending,finalizing,saveState,lastError,configured:!!(statsUrl&&statsKey),completedGames});else if(ending)v.phase='session-ended';return v};
+ const view=(role,t)=>{const v=session.view(role,t);if(role==='admin')Object.assign(v,{records:records.length,savedCount,ending,finalizing,saveState,lastError,configured:!!(statsUrl&&statsKey),completedGames});else if(ending)v.phase='session-ended';if(ending){v.sessionSummary=summarize(records);v.blockSummary=Array.from(new Set(records.map(r=>byId.get(r.id.replace(/_[AB]$/,'')).g.split('.')[0]))).map(block=>({block,...summarize(records.filter(r=>byId.get(r.id.replace(/_[AB]$/,'')).g.startsWith(block+'.')))}));}return v};
  function sendStream(c){try{c.res.write('data: '+JSON.stringify(view(c.role,c.token))+'\n\n')}catch{streams.delete(c)}}
  function broadcast(){for(const c of streams)sendStream(c)}
  const timer=setInterval(()=>{if(session.tick())broadcast();else for(const c of streams){try{c.res.write(': ping\n\n')}catch{streams.delete(c)}}},1000);timer.unref();
